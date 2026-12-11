@@ -6,6 +6,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "vm.h"
+#include "vmstat.h"
 
 uint64
 sys_exit(void)
@@ -115,5 +116,29 @@ uint64
 sys_vmprint(void)
 {
   vmprint(myproc()->pagetable);
+  return 0;
+}
+
+uint64
+sys_vmstat(void)
+{
+  uint64 addr;
+  argaddr(0, &addr);
+
+  struct proc *p = myproc();
+  struct vmstat st;
+  st.sz = p->sz;
+  st.resident = 0;
+  for (uint64 va = 0; va < PGROUNDUP(p->sz); va += PGSIZE) {
+    pte_t *pte = walk(p->pagetable, va, 0);
+    if (pte && (*pte & PTE_V))
+      st.resident++;
+  }
+  st.lazy = PGROUNDUP(p->sz) / PGSIZE - st.resident;
+  st.ptpages = ptcount(p->pagetable);
+  st.freepages = kfreecount();
+
+  if (copyout(p->pagetable, p->sz, addr, (char *)&st, sizeof(st)) < 0)
+    return -1;
   return 0;
 }

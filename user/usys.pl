@@ -44,4 +44,4 @@ entry("pause");
 entry("uptime");
 entry("sync");
 entry("vmprint");
-#entry("vmstat");
+entry("vmstat");
