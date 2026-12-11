@@ -279,6 +279,36 @@ freewalk(pagetable_t pagetable)
   kfree((void *)pagetable);
 }
 
+// Helper function that keeps track of recursing
+static void 
+vmprint_rec(pagetable_t pt, int depth, uint64 base_va)
+{
+  for (int i = 0; i < 512; ++i) {
+    uint64 va = base_va + i * (1L << (30-(depth-1)*9));
+    pte_t pte = pt[i];
+    if ((pte & PTE_V) && va < MAXVA - 2*PGSIZE) {
+      for (int j = 0; j < depth; ++j)
+        printk("| ");
+      printk("%d va=%p pte=%p pa=%p", i, (void *)va, (void *)pte, (void *)PTE2PA(pte)); // Told to use %016lx, but it doesn't exist, so %p does same thing essentially
+      if ((pte & (PTE_R | PTE_W | PTE_X)) == 0) {
+        printk("\n");
+        uint64 child = PTE2PA(pte);
+        vmprint_rec((pagetable_t)child, depth+1, va);
+      } else
+        printk(" %c%c%c%c\n", (pte & PTE_R) ? 'R' : '-', (pte & PTE_W) ? 'W' : '-', (pte & PTE_X) ? 'X' : '-', (pte & PTE_U) ? 'U' : '-');
+    }
+  }
+}
+
+// Print pagetable
+void
+vmprint(pagetable_t pt)
+{
+  printk("root %p\n", (void *)pt);
+  vmprint_rec(pt, 1, 0);
+}
+
+
 // Free user memory pages,
 // then free page-table pages.
 void
